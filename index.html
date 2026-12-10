@@ -261,6 +261,7 @@ h3{margin:.2em 0;font-size:clamp(16px,2vw,22px)}
 <div id="capa" role="dialog" aria-live="polite"></div>
 <div id="diploma"></div>
 
+<script src="contador.js"></script>
 <script src="manos.js"></script>
 <script>
 (function (root) {
@@ -459,7 +460,8 @@ function play(rep) {
 }
 
 /* ============ PANTALLAS ============ */
-function show(p) { T.clear(); S.p = p; if (p === 'dedos') { dInicia(); S.camMsg = ''; } if (p === 'junta') jInicia(); render(); try { window.scrollTo(0, 0); } catch (e) {} }
+function mide(t, v) { try { if (root.SumaMedir) root.SumaMedir(t, v); } catch (e) {} }   /* medición anónima (contador.js) */
+function show(p) { T.clear(); S.p = p; mide('pantalla', p); if (p === 'podio') mide('fin', 'camp'); if (p === 'finmis') mide('fin', 'mis'); if (p === 'finjunta') mide('fin', 'junta'); if (p === 'dedos') { dInicia(); S.camMsg = ''; } if (p === 'junta') jInicia(); render(); try { window.scrollTo(0, 0); } catch (e) {} }
 
 function render() {
   CAPA.className = ''; CAPA.innerHTML = '';
@@ -591,11 +593,11 @@ function empezarCamp() {
   var n = S.cfg.equipos;
   S.g = { modo: 'camp', equipos: EQUIPOS.slice(0, n).map(function (e) { return { e: e.e, n: e.n, c: e.c, pts: 0, racha: 0, mejorRacha: 0, aciertos: 0, ayudas: 0 }; }),
     ronda: 0, rondas: S.cfg.rondas, idx: 0, cola: [], ultSuma: 0, meta: S.cfg.rondas * n * 2, log: [] };
-  nuevoProblemaCamp(); show('juego'); hablaPregunta();
+  mide('empieza', 'camp'); nuevoProblemaCamp(); show('juego'); hablaPregunta();
 }
 function empezarMis() {
   S.g = { modo: 'mis', pos: 0, hist: [], estrellas: 0, usados: {}, log: [] };
-  nuevoProblemaMis(); show('juego'); hablaPregunta();
+  mide('empieza', 'mis'); nuevoProblemaMis(); show('juego'); hablaPregunta();
 }
 function hablaPregunta() {
   var g = S.g, p = g.p;
@@ -608,6 +610,7 @@ function hablaPregunta() {
 
 function abrirPista(k, cuesta) {
   var g = S.g; if (!S.cfg.pistas || g.resuelto) return;
+  if (cuesta !== false) mide('pista', 1);
   if (g.abiertas.indexOf(k) < 0) { g.abiertas.push(k); if (cuesta !== false) g.pistas++; }
   g.verPista = k; refrescaPistas(); play($('#panelPista .rep'));
 }
@@ -622,14 +625,15 @@ function responder(n) {
   var btn = $('#teclado button[data-n="' + n + '"]');
   if (btn && btn.classList.contains('mal')) return;
   if (n === g.p.sum) { acierto(); return; }
-  g.fallos++; sonMal(); if (btn) btn.classList.add('mal');
+  g.fallos++; mide('fallo'); sonMal(); if (btn) btn.classList.add('mal');
   setMsg('¡Casi! Vamos a mirarlo juntos 🔍');
   hablar(['casi'], 'Casi, vamos a mirarlo juntos.');
   if (S.cfg.pistas) { T.set(function () { abrirPista(siguientePistaLibre(), true); }, 900); }
 }
 
 function acierto() {
-  var g = S.g; g.resuelto = true; var p = g.p; $('#int').textContent = p.sum; sonBien(); confeti(g.modo === 'camp' ? 28 : 22);
+  var g = S.g; g.resuelto = true; var p = g.p;
+  mide('nivel', p.nivel); mide('paso', g.modo === 'camp' ? 'camp_r' + (g.ronda + 1) : 'mis_p' + (g.pos + 1)); $('#int').textContent = p.sum; sonBien(); confeti(g.modo === 'camp' ? 28 : 22);
   var sinAyuda = g.pistas === 0 && g.fallos === 0 && g.ayudaDe == null, h;
   g.log.push({ a: p.a, b: p.b, pistas: g.pistas, fallos: g.fallos, ayuda: g.ayudaDe != null });
   if (g.modo === 'camp') {
@@ -961,10 +965,10 @@ document.addEventListener('click', function (ev) {
   if (act === 'dmodo') { var d0 = S.d; d0.modo = t.dataset.m; d0.ronda = 0; d0.estrellas = 0; d0.fin = false; d0.usados = {}; d0.ultDicho = null; d0.obj = null; if (d0.modo !== 'libre') dNuevo(); T.clear(); render(); if (d0.modo !== 'libre' && MA.CAM.activa) { if (d0.modo === 'suma') hablar(['ens', 'n' + d0.obj.a, 'unamano', 'n' + d0.obj.b, 'otramano'], 'Enséñame ' + NUM[d0.obj.a] + ' dedos en una mano, y ' + NUM[d0.obj.b] + ' en la otra.'); else hablar(['ens', 'n' + d0.obj, 'condedos'], 'Enséñame ' + NUM[d0.obj] + ' con los dedos.'); } return; }
   if (act === 'camOn') { camPermiso(function () { camArranca(frameDedos, function () { var d1 = S.d; if (d1.modo !== 'libre' && !d1.obj) dNuevo(); render(); MA.camMontar($('#camSlot')); if (d1.modo === 'numero') hablar(['ens', 'n' + d1.obj, 'condedos'], 'Enséñame ' + NUM[d1.obj] + ' con los dedos.'); else if (d1.modo === 'suma') hablar(['ens', 'n' + d1.obj.a, 'unamano', 'n' + d1.obj.b, 'otramano'], 'Enséñame ' + NUM[d1.obj.a] + ' dedos en una mano, y ' + NUM[d1.obj.b] + ' en la otra.'); else hablar(['manoscam'], 'Enséñame tus manos a la cámara.'); }); }); return; }
   if (act === 'camOff') { MA.camParar(); render(); return; }
-  if (act === 'dsig') { var d2 = S.d; d2.ronda++; if (d2.ronda >= d2.rondas) { d2.fin = true; sonFin(); confeti(60); } else dNuevo(); render(); MA.camMontar($('#camSlot')); if (!d2.fin) { if (d2.modo === 'numero') hablar(['ens', 'n' + d2.obj, 'condedos'], 'Enséñame ' + NUM[d2.obj] + ' con los dedos.'); else hablar(['ens', 'n' + d2.obj.a, 'unamano', 'n' + d2.obj.b, 'otramano'], 'Enséñame ' + NUM[d2.obj.a] + ' dedos en una mano, y ' + NUM[d2.obj.b] + ' en la otra.'); } return; }
+  if (act === 'dsig') { var d2 = S.d; d2.ronda++; mide('paso', 'dedos_r' + d2.ronda); if (d2.ronda >= d2.rondas) { d2.fin = true; mide('fin', 'dedos'); sonFin(); confeti(60); } else dNuevo(); render(); MA.camMontar($('#camSlot')); if (!d2.fin) { if (d2.modo === 'numero') hablar(['ens', 'n' + d2.obj, 'condedos'], 'Enséñame ' + NUM[d2.obj] + ' con los dedos.'); else hablar(['ens', 'n' + d2.obj.a, 'unamano', 'n' + d2.obj.b, 'otramano'], 'Enséñame ' + NUM[d2.obj.a] + ' dedos en una mano, y ' + NUM[d2.obj.b] + ' en la otra.'); } return; }
   if (act === 'dotra') { var d3 = S.d; d3.ronda = 0; d3.estrellas = 0; d3.fin = false; d3.usados = {}; dNuevo(); render(); MA.camMontar($('#camSlot')); return; }
   if (act === 'jjuntar') { jJuntar(); return; }
-  if (act === 'jsig') { var j1 = S.j; j1.ronda++; if (j1.ronda >= j1.rondas) { sonFin(); confeti(80); show('finjunta'); return; } jNuevo(); render(); return; }
+  if (act === 'jsig') { var j1 = S.j; j1.ronda++; mide('paso', 'junta_r' + j1.ronda); if (j1.ronda >= j1.rondas) { sonFin(); confeti(80); show('finjunta'); return; } jNuevo(); render(); return; }
   if (act === 'jotra') { show('junta'); return; }
   if (act === 'jmano') { camPermiso(function () { camArranca(frameJunta, function () { render(); MA.camMontar($('#camSlot')); }); }); return; }
   if (act === 'jmanoOff') { MA.camParar(); render(); return; }
